@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FakeStore</title>
+
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+
+  <style>
+    .card-title {
+      font-size: 0.9rem;
+    }
+    .rating-stars i {
+      color: #f5c518;
+    }
+    .category-button {
+      background: none;
+      border: none;
+      font-weight: 500;
+      margin-right: 15px;
+      color: #0d6efd;
+      cursor: pointer;
+    }
+    .category-button:hover {
+      text-decoration: underline;
+    }
+    .zoomed-img {
+      object-fit: contain;
+      width: 100%;
+      max-height: 300px;
+    }
+  </style>
+
+  <script>
+    let cart = [];
+
+    function getStarIcons(rating) {
+      const fullStars = Math.floor(rating);
+      const halfStar = rating % 1 >= 0.5;
+      const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+      let html = "";
+      for (let i = 0; i < fullStars; i++) html += '<i class="bi bi-star-fill"></i>';
+      if (halfStar) html += '<i class="bi bi-star-half"></i>';
+      for (let i = 0; i < emptyStars; i++) html += '<i class="bi bi-star"></i>';
+      return html;
+    }
+
+    function addToCart(product) {
+      cart.push(product);
+      alert("Product added to cart!");
+    }
+
+    function removeFromCart(index) {
+      cart.splice(index, 1);
+      displayCart();
+    }
+
+    function getTotal() {
+      return cart.reduce((sum, p) => sum + p.price, 0).toFixed(2);
+    }
+
+    function displayCart() {
+      const container = document.getElementById("cartItems");
+      container.innerHTML = "";
+      cart.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "d-flex justify-content-between align-items-center border-bottom py-2";
+        div.innerHTML = `
+          <div>
+            <strong>${item.title.slice(0, 40)}...</strong><br>
+            ₹${item.price.toFixed(2)}
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="removeFromCart(${index})">Remove</button>
+        `;
+        container.appendChild(div);
+      });
+      document.getElementById("cartTotal").innerText = getTotal();
+    }
+
+    function loadProducts(url) {
+      fetch(url)
+        .then(res => res.json())
+        .then(products => {
+          const container = document.getElementById("products-container");
+          container.innerHTML = "";
+
+          products.forEach(product => {
+            const card = document.createElement("div");
+            card.className = "card m-2 p-2 shadow-sm";
+            card.style.width = "200px";
+            card.style.cursor = "pointer";
+            card.onclick = () => showProductModal(product);
+
+            const ratingHTML = getStarIcons(product.rating.rate);
+
+            card.innerHTML = `
+              <img src="${product.image}" class="card-img-top" height="150" style="object-fit:contain;">
+              <div class="card-body">
+                <h6 class="card-title">${product.title.slice(0, 40)}...</h6>
+                <p class="fw-bold mb-1">₹${product.price}</p>
+                <div class="rating-stars mb-2">${ratingHTML} <small class="text-muted">(${product.rating.rate.toFixed(1)})</small></div>
+                <button class="btn btn-primary btn-sm" onclick='event.stopPropagation(); addToCart(${JSON.stringify(product)})'>Add to Cart</button>
+              </div>
+            `;
+            container.appendChild(card);
+          });
+        });
+    }
+
+    function loadCategories() {
+      fetch("https://fakestoreapi.com/products/categories")
+        .then(res => res.json())
+        .then(categories => {
+          const dropdown = document.getElementById("categorySelect");
+          dropdown.innerHTML = `<option value="all">ALL</option>`;
+          categories.forEach(cat => {
+            const option = document.createElement("option");
+            option.text = cat.toUpperCase();
+            option.value = cat;
+            dropdown.appendChild(option);
+          });
+        });
+    }
+
+    function searchProduct() {
+      const searchTerm = document.getElementById("searchInput").value.toLowerCase();
+      fetch("https://fakestoreapi.com/products")
+        .then(res => res.json())
+        .then(products => {
+          const found = products.find(p => p.title.toLowerCase().includes(searchTerm));
+          if (found) showProductModal(found);
+          else alert("Product not found");
+        });
+    }
+
+    function showProductModal(product) {
+      document.getElementById("modalImage").src = product.image;
+      document.getElementById("modalTitle").innerText = product.title;
+      document.getElementById("modalPrice").innerText = "₹" + product.price;
+      document.getElementById("modalRating").innerHTML = getStarIcons(product.rating.rate) + ` (${product.rating.rate.toFixed(1)})`;
+      document.getElementById("modalDesc").innerText = product.description;
+      document.getElementById("addToCartModalBtn").onclick = () => addToCart(product);
+      const modal = new bootstrap.Modal(document.getElementById('searchResultModal'));
+      modal.show();
+    }
+
+    window.onload = function () {
+      loadProducts("https://fakestoreapi.com/products");
+      loadCategories();
+
+      document.querySelectorAll(".category-button").forEach(button => {
+        button.addEventListener("click", function () {
+          const category = this.getAttribute("data-category");
+          const url = category === "all"
+            ? "https://fakestoreapi.com/products"
+            : `https://fakestoreapi.com/products/category/${category}`;
+          loadProducts(url);
+        });
+      });
+
+      document.getElementById("categorySelect").addEventListener("change", function () {
+        const category = this.value;
+        const url = category === "all"
+          ? "https://fakestoreapi.com/products"
+          : `https://fakestoreapi.com/products/category/${category}`;
+        loadProducts(url);
+      });
+    };
+  </script>
+</head>
+<body class="container-fluid">
+  <header class="d-flex justify-content-between mt-3 p-3 bg-white border border-2 fs-6 align-items-center shadow-sm">
+    <div>
+      <span class="fs-4 fw-bold text-primary">FakeStore</span>
+    </div>
+    <nav>
+      <button class="category-button" data-category="all">Home</button>
+      <button class="category-button" data-category="electronics">Electronics</button>
+      <button class="category-button" data-category="jewelery">Jewelry</button>
+      <button class="category-button" data-category="men's clothing">Men's Clothing</button>
+      <button class="category-button" data-category="women's clothing">Women's Clothing</button>
+    </nav>
+    <div class="d-flex align-items-center">
+      <input type="text" id="searchInput" class="form-control form-control-sm me-2" placeholder="Search product...">
+      <button class="btn btn-outline-primary btn-sm me-3" onclick="searchProduct()">Search</button>
+      <button class="btn bi bi-person" aria-label="Account"></button>
+      <button class="btn bi bi-heart mx-2" aria-label="Favorites"></button>
+      <button class="btn bi bi-cart4 position-relative" aria-label="Cart" data-bs-toggle="modal" data-bs-target="#cartModal">
+        <span class="badge bg-danger rounded-circle position-absolute top-0 start-100 translate-middle p-1"></span>
+      </button>
+    </div>
+  </header>
+
+  <section class="mt-4 row">
+    <div class="col-md-2 mb-3">
+      <label class="form-label fw-bold">Select Category</label>
+      <select class="form-select" id="categorySelect"></select>
+    </div>
+
+    <div id="products-container" class="col-md-10 d-flex flex-wrap overflow-auto" style="height: 500px;"></div>
+  </section>
+
+  <!-- Product Modal -->
+  <div class="modal fade" id="searchResultModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTitle"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center">
+          <img id="modalImage" class="zoomed-img mb-3">
+          <p class="fw-bold fs-5" id="modalPrice"></p>
+          <div id="modalRating" class="mb-2"></div>
+          <p id="modalDesc"></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-success" id="addToCartModalBtn">Add to Cart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart Modal -->
+  <div class="modal fade" id="cartModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Your Cart</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="cartItems"></div>
+          <hr>
+          <p class="text-end fw-bold">Total: ₹<span id="cartTotal">0.00</span></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-success" onclick="alert('Bill Generated: ₹' + getTotal())">Generate Bill</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
